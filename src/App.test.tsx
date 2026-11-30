@@ -138,6 +138,7 @@ describe('Income dashboard', () => {
       description: null,
       received_on: expect.any(String),
     });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
 
     fireEvent.click(screen.getByRole('button', { name: 'Edit Monthly salary' }));
     fireEvent.change(screen.getByLabelText('Source'), {
