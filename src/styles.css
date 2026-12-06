@@ -1396,3 +1396,83 @@ tr:hover .row-actions,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Income by category chart */
+.chart-panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 24px;
+  margin-bottom: 24px;
+}
+
+.chart-body {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+
+.pie-chart {
+  width: 200px;
+  height: 200px;
+  flex: none;
+}
+
+.pie-chart path,
+.pie-chart circle {
+  stroke: #fff;
+  stroke-width: 1.5;
+}
+
+.chart-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  flex: 1 1 280px;
+  display: grid;
+  gap: 10px;
+}
+
+.chart-legend li {
+  display: grid;
+  grid-template-columns: 12px 1fr auto 64px;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.chart-legend li i {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.chart-amount {
+  font-weight: 600;
+}
+
+.chart-percent {
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-state {
+  display: grid;
+  gap: 6px;
+  justify-items: center;
+  text-align: center;
+  padding: 28px 0;
+  color: var(--muted);
+}
+
+.chart-state strong {
+  color: var(--ink);
+}
+
+.chart-error strong {
+  color: #b3261e;
+}

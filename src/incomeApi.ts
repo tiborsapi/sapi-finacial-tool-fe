@@ -43,6 +43,19 @@ export interface IncomeList {
   total_amount_cents: number;
 }
 
+export interface CategoryTotal {
+  category: IncomeCategory;
+  total_cents: number;
+  count: number;
+}
+
+export interface IncomeSummary {
+  from: string | null;
+  to: string | null;
+  total_cents: number;
+  by_category: CategoryTotal[];
+}
+
 export interface IncomeInput {
   amount_cents: number;
   source: string;
@@ -84,6 +97,25 @@ export function listIncomes(filters: IncomeFilters, signal?: AbortSignal) {
     if (value !== '') params.set(key, String(value));
   }
   return request<IncomeList>(`/api/incomes?${params}`, { signal });
+}
+
+/**
+ * Category totals for the whole period. Only the date range is sent on
+ * purpose: the list's category filter, search and pagination must not narrow
+ * the chart.
+ */
+export function getIncomeSummary(
+  range: { from: string; to: string },
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams();
+  if (range.from !== '') params.set('from', range.from);
+  if (range.to !== '') params.set('to', range.to);
+  const query = params.toString();
+  return request<IncomeSummary>(
+    query ? `/api/incomes/summary?${query}` : '/api/incomes/summary',
+    { signal },
+  );
 }
 
 export function createIncome(input: IncomeInput) {
