@@ -11,6 +11,8 @@ import {
   type IncomeInput,
   type IncomeSortField,
 } from './incomeApi';
+import CategorySummaryChart from './CategorySummaryChart';
+import { formatMoney } from './format';
 
 const initialFilters: IncomeFilters = {
   page: 1,
@@ -22,15 +24,6 @@ const initialFilters: IncomeFilters = {
   sort_by: 'received_on',
   sort_order: 'desc',
 };
-
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
-function formatMoney(cents: number) {
-  return money.format(cents / 100);
-}
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat('en-US', {
@@ -195,6 +188,8 @@ function DashboardPage() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  // Bumped after every successful create/update/delete so the category chart reloads.
+  const [summaryVersion, setSummaryVersion] = useState(0);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -250,6 +245,7 @@ function DashboardPage() {
       setEditing(null);
       setAdding(false);
       setRefresh((current) => current + 1);
+      setSummaryVersion((current) => current + 1);
     } finally {
       setBusy(false);
     }
@@ -261,6 +257,7 @@ function DashboardPage() {
     setError('');
     try {
       await deleteIncome(income.id);
+      setSummaryVersion((current) => current + 1);
       if (result?.data.length === 1 && filters.page > 1) {
         setFilters((current) => ({ ...current, page: current.page - 1 }));
       } else {
@@ -343,6 +340,8 @@ function DashboardPage() {
               <div className="summary-foot">Average across matching records</div>
             </article>
           </section>
+
+          <CategorySummaryChart from={filters.from} to={filters.to} refreshKey={summaryVersion} />
 
           <section aria-label="Income transactions" className="transactions-panel" id="income">
             <div className="panel-heading">
