@@ -1,6 +1,11 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { Routes, Route } from 'react-router-dom';
+import { currentLanguage, LANGUAGES } from './i18n';
+import { en } from './i18n/en';
+import { amountInputValue, amountToCents, formatDate, formatMoney } from './i18n/format';
 import {
+  ApiRequestError,
   createIncome,
   deleteIncome,
   INCOME_CATEGORIES,
@@ -23,37 +28,51 @@ const initialFilters: IncomeFilters = {
   sort_order: 'desc',
 };
 
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
-function formatMoney(cents: number) {
-  return money.format(cents / 100);
-}
-
-function formatDate(date: string) {
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(`${date}T00:00:00`));
-}
-
 function today() {
   const date = new Date();
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
-function amountToCents(value: string) {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value.trim());
-  if (!match) return null;
-  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
-}
-
 function categoryClass(category: string) {
   return `category category-${category.toLowerCase()}`;
+}
+
+type ApiErrorCode = keyof typeof en.errors.api;
+type FailedAction = 'load' | 'save' | 'delete';
+
+function isApiErrorCode(code: string): code is ApiErrorCode {
+  return Object.prototype.hasOwnProperty.call(en.errors.api, code);
+}
+
+/**
+ * Errors are kept as values and translated while rendering, so a visible
+ * message follows a language change.
+ */
+function useErrorMessage() {
+  const { t } = useTranslation();
+  return (error: unknown, action: FailedAction) => {
+    if (error instanceof ApiRequestError) {
+      if (error.code && isApiErrorCode(error.code)) return t(`errors.api.${error.code}`);
+      return error.message;
+    }
+    return t(`errors.${action}`);
+  };
+}
+
+function LanguageSwitcher() {
+  const { t, i18n } = useTranslation();
+  return (
+    <select
+      aria-label={t('language.label')}
+      className="language-switcher"
+      onChange={(event) => void i18n.changeLanguage(event.target.value)}
+      value={currentLanguage()}
+    >
+      {Object.entries(LANGUAGES).map(([code, { name }]) => (
+        <option key={code} lang={code} value={code}>{name}</option>
+      ))}
+    </select>
+  );
 }
 
 function IncomeForm({
@@ -65,28 +84,29 @@ function IncomeForm({
   onClose: () => void;
   onSave: (input: IncomeInput) => Promise<void>;
 }) {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
   const [source, setSource] = useState(income?.source ?? '');
   const [amount, setAmount] = useState(
-    income ? (income.amount_cents / 100).toFixed(2) : '',
+    income ? amountInputValue(income.amount_cents, currentLanguage()) : '',
   );
   const [category, setCategory] = useState<(typeof INCOME_CATEGORIES)[number]>(
     income?.category ?? 'Salary',
   );
   const [receivedOn, setReceivedOn] = useState(income?.received_on ?? today());
   const [description, setDescription] = useState(income?.description ?? '');
-  const [error, setError] = useState('');
+  const [invalidAmount, setInvalidAmount] = useState(false);
+  const [saveError, setSaveError] = useState<{ cause: unknown } | null>(null);
   const [saving, setSaving] = useState(false);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setSaveError(null);
     const amountCents = amountToCents(amount);
-    if (amountCents === null) {
-      setError('Enter an amount greater than zero with up to two decimal places.');
-      return;
-    }
+    setInvalidAmount(amountCents === null);
+    if (amountCents === null) return;
 
     setSaving(true);
-    setError('');
     try {
       await onSave({
         amount_cents: amountCents,
@@ -95,14 +115,16 @@ function IncomeForm({
         description: description.trim() || null,
         received_on: receivedOn,
       });
-    } catch (saveError) {
-      setError(
-        saveError instanceof Error ? saveError.message : 'Could not save this income.',
-      );
+    } catch (cause) {
+      setSaveError({ cause });
     } finally {
       setSaving(false);
     }
   }
+
+  const error = invalidAmount
+    ? t('errors.amountInput')
+    : saveError && errorMessage(saveError.cause, 'save');
 
   return (
     <div className="modal-backdrop" onMouseDown={(event) => {
@@ -116,45 +138,45 @@ function IncomeForm({
       >
         <div className="modal-heading">
           <div>
-            <p className="eyebrow">{income ? 'UPDATE RECORD' : 'NEW RECORD'}</p>
-            <h2 id="income-dialog-title">{income ? 'Edit income' : 'Add income'}</h2>
+            <p className="eyebrow">{income ? t('form.updateRecord') : t('form.newRecord')}</p>
+            <h2 id="income-dialog-title">{income ? t('form.editTitle') : t('form.addTitle')}</h2>
           </div>
-          <button aria-label="Close dialog" className="icon-button" onClick={onClose} type="button">
+          <button aria-label={t('form.close')} className="icon-button" onClick={onClose} type="button">
             ×
           </button>
         </div>
         <form className="income-form" onSubmit={submit}>
           <label>
-            Source
+            {t('form.source')}
             <input
               autoFocus
               maxLength={120}
               onChange={(event) => setSource(event.target.value)}
-              placeholder="e.g. Monthly salary"
+              placeholder={t('form.sourcePlaceholder')}
               required
               value={source}
             />
           </label>
           <div className="form-row">
             <label>
-              Amount <span className="field-note">USD</span>
+              {t('form.amount')} <span className="field-note">USD</span>
               <input
                 inputMode="decimal"
                 onChange={(event) => setAmount(event.target.value)}
-                placeholder="0.00"
+                placeholder={t('form.amountPlaceholder')}
                 required
                 value={amount}
               />
             </label>
             <label>
-              Category
+              {t('form.category')}
               <select onChange={(event) => setCategory(event.target.value as typeof category)} value={category}>
-                {INCOME_CATEGORIES.map((item) => <option key={item}>{item}</option>)}
+                {INCOME_CATEGORIES.map((item) => <option key={item} value={item}>{t(`category.${item}`)}</option>)}
               </select>
             </label>
           </div>
           <label>
-            Received on
+            {t('form.receivedOn')}
             <input
               onChange={(event) => setReceivedOn(event.target.value)}
               required
@@ -163,20 +185,20 @@ function IncomeForm({
             />
           </label>
           <label>
-            Note <span className="field-note">OPTIONAL</span>
+            {t('form.note')} <span className="field-note">{t('form.optional')}</span>
             <textarea
               maxLength={500}
               onChange={(event) => setDescription(event.target.value)}
-              placeholder="Add a note about this income"
+              placeholder={t('form.notePlaceholder')}
               rows={3}
               value={description}
             />
           </label>
           {error && <p className="form-error" role="alert">{error}</p>}
           <div className="modal-actions">
-            <button className="button button-quiet" onClick={onClose} type="button">Cancel</button>
+            <button className="button button-quiet" onClick={onClose} type="button">{t('form.cancel')}</button>
             <button className="button button-primary" disabled={saving} type="submit">
-              {saving ? 'Saving…' : income ? 'Save changes' : 'Add income'}
+              {saving ? t('form.saving') : income ? t('form.save') : t('form.add')}
             </button>
           </div>
         </form>
@@ -186,11 +208,14 @@ function IncomeForm({
 }
 
 function DashboardPage() {
+  const { t } = useTranslation();
+  const errorMessage = useErrorMessage();
+  const language = currentLanguage();
   const [filters, setFilters] = useState(initialFilters);
   const [searchText, setSearchText] = useState('');
   const [result, setResult] = useState<Awaited<ReturnType<typeof listIncomes>> | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [error, setError] = useState<{ cause: unknown; action: FailedAction } | null>(null);
   const [editing, setEditing] = useState<Income | null>(null);
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -211,11 +236,11 @@ function DashboardPage() {
     listIncomes(filters, controller.signal)
       .then((response) => {
         setResult(response);
-        setError('');
+        setError(null);
       })
-      .catch((requestError: unknown) => {
-        if (requestError instanceof Error && requestError.name === 'AbortError') return;
-        setError(requestError instanceof Error ? requestError.message : 'Could not load income records.');
+      .catch((cause: unknown) => {
+        if (cause instanceof Error && cause.name === 'AbortError') return;
+        setError({ cause, action: 'load' });
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
@@ -256,9 +281,9 @@ function DashboardPage() {
   }
 
   async function removeIncome(income: Income) {
-    if (!window.confirm(`Delete the income from "${income.source}"? This cannot be undone.`)) return;
+    if (!window.confirm(t('confirm.delete', { name: income.source }))) return;
     setBusy(true);
-    setError('');
+    setError(null);
     try {
       await deleteIncome(income.id);
       if (result?.data.length === 1 && filters.page > 1) {
@@ -266,8 +291,8 @@ function DashboardPage() {
       } else {
         setRefresh((current) => current + 1);
       }
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : 'Could not delete this income.');
+    } catch (cause) {
+      setError({ cause, action: 'delete' });
     } finally {
       setBusy(false);
     }
@@ -276,30 +301,32 @@ function DashboardPage() {
   const page = result?.pagination.page ?? filters.page;
   const totalPages = result?.pagination.total_pages ?? 0;
   const totalItems = result?.pagination.total_items ?? 0;
+  const filtered = Boolean(filters.q || filters.category || filters.from || filters.to);
+  const range = `${totalItems === 0 ? 0 : (page - 1) * filters.per_page + 1}–${Math.min(page * filters.per_page, totalItems)}`;
 
   return (
     <div className="app-shell">
       <aside className="sidebar">
-        <a aria-label="Finance Management home" className="brand" href="/">
+        <a aria-label={t('app.homeLink')} className="brand" href="/">
           <span className="brand-mark">f.</span>
           <span className="brand-name">fin<span>well</span></span>
         </a>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav aria-label="Main navigation" className="side-nav">
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">◫</span>Overview</span>
-          <a aria-current="page" className="nav-item nav-item-active" href="#income"><span className="nav-icon">↗</span>Income</a>
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">↘</span>Expenses</span>
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">▤</span>Reports</span>
+        <div className="workspace-label">{t('nav.workspace')}</div>
+        <nav aria-label={t('nav.main')} className="side-nav">
+          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">◫</span>{t('nav.overview')}</span>
+          <a aria-current="page" className="nav-item nav-item-active" href="#income"><span className="nav-icon">↗</span>{t('nav.income')}</a>
+          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">↘</span>{t('nav.expenses')}</span>
+          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">▤</span>{t('nav.reports')}</span>
         </nav>
         <div className="sidebar-bottom">
           <div className="sidebar-tip">
             <span className="tip-spark">✳</span>
-            <strong>Small steps add up.</strong>
-            <span>Keep your money story in one place.</span>
+            <strong>{t('sidebar.tipTitle')}</strong>
+            <span>{t('sidebar.tipText')}</span>
           </div>
           <div className="profile">
             <span className="avatar">Y</span>
-            <span><strong>Your workspace</strong><small>Personal account</small></span>
+            <span><strong>{t('sidebar.workspaceName')}</strong><small>{t('sidebar.accountType')}</small></span>
             <span className="profile-menu">···</span>
           </div>
         </div>
@@ -307,84 +334,85 @@ function DashboardPage() {
 
       <main className="main-content">
         <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> <strong>Income</strong></div>
+          <div className="breadcrumb">{t('breadcrumb.workspace')} <span>/</span> <strong>{t('nav.income')}</strong></div>
           <div className="topbar-right">
-            <span aria-label="Profile" className="avatar avatar-small">Y</span>
+            <LanguageSwitcher />
+            <span aria-label={t('sidebar.profile')} className="avatar avatar-small">Y</span>
           </div>
         </header>
 
         <div className="page-content">
           <section className="welcome-row">
             <div>
-              <p className="eyebrow">YOUR MONEY, IN FOCUS</p>
-              <h1>Income <span className="title-dot">.</span></h1>
-              <p className="page-subtitle">A clear view of everything you earn.</p>
+              <p className="eyebrow">{t('header.eyebrow')}</p>
+              <h1>{t('header.title')} <span className="title-dot">.</span></h1>
+              <p className="page-subtitle">{t('header.subtitle')}</p>
             </div>
             <button className="button button-primary add-button" onClick={() => setAdding(true)} type="button">
-              <span className="plus">+</span> Add income
+              <span className="plus">+</span> {t('header.addIncome')}
             </button>
           </section>
 
-          <section aria-label="Income summary" className="summary-grid">
+          <section aria-label={t('summary.label')} className="summary-grid">
             <article className="summary-card summary-main">
-              <div className="summary-label">TOTAL INCOME <span className="summary-icon">↗</span></div>
-              <div className="summary-value">{loading && !result ? '—' : formatMoney(result?.total_amount_cents ?? 0)}</div>
-              <div className="summary-foot"><span className="summary-accent">↗</span> Across your filtered records</div>
+              <div className="summary-label">{t('summary.total')} <span className="summary-icon">↗</span></div>
+              <div className="summary-value">{loading && !result ? '—' : formatMoney(result?.total_amount_cents ?? 0, language)}</div>
+              <div className="summary-foot"><span className="summary-accent">↗</span> {t('summary.totalFoot')}</div>
               <div aria-hidden="true" className="summary-decoration"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
             </article>
             <article className="summary-card">
-              <div className="summary-label">RECORDS FOUND <span className="summary-icon summary-icon-soft">▦</span></div>
+              <div className="summary-label">{t('summary.found')} <span className="summary-icon summary-icon-soft">▦</span></div>
               <div className="summary-value summary-value-dark">{loading && !result ? '—' : totalItems}</div>
-              <div className="summary-foot">Matching your current filters</div>
+              <div className="summary-foot">{t('summary.foundFoot')}</div>
             </article>
             <article className="summary-card">
-              <div className="summary-label">AVERAGE ENTRY <span className="summary-icon summary-icon-soft">◷</span></div>
-              <div className="summary-value summary-value-dark">{loading && !result ? '—' : formatMoney(totalItems ? Math.round((result?.total_amount_cents ?? 0) / totalItems) : 0)}</div>
-              <div className="summary-foot">Average across matching records</div>
+              <div className="summary-label">{t('summary.average')} <span className="summary-icon summary-icon-soft">◷</span></div>
+              <div className="summary-value summary-value-dark">{loading && !result ? '—' : formatMoney(totalItems ? Math.round((result?.total_amount_cents ?? 0) / totalItems) : 0, language)}</div>
+              <div className="summary-foot">{t('summary.averageFoot')}</div>
             </article>
           </section>
 
-          <section aria-label="Income transactions" className="transactions-panel" id="income">
+          <section aria-label={t('list.label')} className="transactions-panel" id="income">
             <div className="panel-heading">
               <div>
-                <h2>Income records</h2>
-                <p>Keep track of every dollar coming in.</p>
+                <h2>{t('list.title')}</h2>
+                <p>{t('list.subtitle')}</p>
               </div>
-              <span className="record-count">{totalItems} {totalItems === 1 ? 'record' : 'records'}</span>
+              <span className="record-count">{t('list.count', { count: totalItems })}</span>
             </div>
 
             <div className="toolbar">
               <label className="search-box">
                 <span aria-hidden="true" className="search-icon">⌕</span>
                 <input
-                  aria-label="Search income"
+                  aria-label={t('filters.searchLabel')}
                   onChange={(event) => setSearchText(event.target.value)}
-                  placeholder="Search income..."
+                  placeholder={t('filters.searchPlaceholder')}
                   value={searchText}
                 />
               </label>
               <label className="filter-control">
-                <span className="filter-label">Category</span>
-                <select aria-label="Filter by category" onChange={(event) => changeFilter('category', event.target.value)} value={filters.category}>
-                  <option value="">All categories</option>
-                  {INCOME_CATEGORIES.map((category) => <option key={category}>{category}</option>)}
+                <span className="filter-label">{t('filters.category')}</span>
+                <select aria-label={t('filters.categoryLabel')} onChange={(event) => changeFilter('category', event.target.value)} value={filters.category}>
+                  <option value="">{t('filters.allCategories')}</option>
+                  {INCOME_CATEGORIES.map((category) => <option key={category} value={category}>{t(`category.${category}`)}</option>)}
                 </select>
               </label>
               <label className="filter-control date-filter">
-                <span className="filter-label">From</span>
-                <input aria-label="Start date" onChange={(event) => changeFilter('from', event.target.value)} type="date" value={filters.from} />
+                <span className="filter-label">{t('filters.from')}</span>
+                <input aria-label={t('filters.fromLabel')} onChange={(event) => changeFilter('from', event.target.value)} type="date" value={filters.from} />
               </label>
               <label className="filter-control date-filter">
-                <span className="filter-label">To</span>
-                <input aria-label="End date" onChange={(event) => changeFilter('to', event.target.value)} type="date" value={filters.to} />
+                <span className="filter-label">{t('filters.to')}</span>
+                <input aria-label={t('filters.toLabel')} onChange={(event) => changeFilter('to', event.target.value)} type="date" value={filters.to} />
               </label>
               <button
-                aria-label="Toggle sort order"
+                aria-label={t('filters.sortLabel')}
                 className="sort-toggle"
                 onClick={() => changeFilter('sort_order', filters.sort_order === 'desc' ? 'asc' : 'desc')}
                 type="button"
               >
-                {filters.sort_order === 'desc' ? '↓' : '↑'} Sort
+                {filters.sort_order === 'desc' ? '↓' : '↑'} {t('filters.sort')}
               </button>
             </div>
 
@@ -392,11 +420,11 @@ function DashboardPage() {
               <table>
                 <thead>
                   <tr>
-                    <th><button onClick={() => changeSort('source')} type="button">SOURCE <span>↕</span></button></th>
-                    <th><button onClick={() => changeSort('category')} type="button">CATEGORY <span>↕</span></button></th>
-                    <th><button onClick={() => changeSort('received_on')} type="button">DATE <span>↕</span></button></th>
-                    <th className="amount-heading"><button onClick={() => changeSort('amount')} type="button">AMOUNT <span>↕</span></button></th>
-                    <th><span className="sr-only">Actions</span></th>
+                    <th><button onClick={() => changeSort('source')} type="button">{t('table.source')} <span>↕</span></button></th>
+                    <th><button onClick={() => changeSort('category')} type="button">{t('table.category')} <span>↕</span></button></th>
+                    <th><button onClick={() => changeSort('received_on')} type="button">{t('table.date')} <span>↕</span></button></th>
+                    <th className="amount-heading"><button onClick={() => changeSort('amount')} type="button">{t('table.amount')} <span>↕</span></button></th>
+                    <th><span className="sr-only">{t('table.actions')}</span></th>
                   </tr>
                 </thead>
                 <tbody>
@@ -410,16 +438,16 @@ function DashboardPage() {
                       <td>
                         <div className="source-cell">
                           <span className={`source-avatar source-${income.category.toLowerCase()}`}>{income.source.trim().charAt(0).toUpperCase()}</span>
-                          <span><strong>{income.source}</strong><small>{income.description || 'Income received'}</small></span>
+                          <span><strong>{income.source}</strong><small>{income.description || t('table.received')}</small></span>
                         </div>
                       </td>
-                      <td><span className={categoryClass(income.category)}><i />{income.category}</span></td>
-                      <td className="date-cell">{formatDate(income.received_on)}</td>
-                      <td className="amount-cell">+{formatMoney(income.amount_cents)}</td>
+                      <td><span className={categoryClass(income.category)}><i />{t(`category.${income.category}`)}</span></td>
+                      <td className="date-cell">{formatDate(income.received_on, language)}</td>
+                      <td className="amount-cell">+{formatMoney(income.amount_cents, language)}</td>
                       <td>
                         <div className="row-actions">
-                          <button aria-label={`Edit ${income.source}`} className="row-action" disabled={busy} onClick={() => setEditing(income)} type="button">Edit</button>
-                          <button aria-label={`Delete ${income.source}`} className="row-action row-action-delete" disabled={busy} onClick={() => void removeIncome(income)} type="button">Delete</button>
+                          <button aria-label={t('table.editLabel', { name: income.source })} className="row-action" disabled={busy} onClick={() => setEditing(income)} type="button">{t('table.edit')}</button>
+                          <button aria-label={t('table.deleteLabel', { name: income.source })} className="row-action row-action-delete" disabled={busy} onClick={() => void removeIncome(income)} type="button">{t('table.delete')}</button>
                         </div>
                       </td>
                     </tr>
@@ -427,32 +455,44 @@ function DashboardPage() {
                   {!loading && result?.data.length === 0 && (
                     <tr><td className="empty-cell" colSpan={5}>
                       <span className="empty-icon">↗</span>
-                      <strong>{filters.q || filters.category || filters.from || filters.to ? 'No matching income' : 'Your income story starts here'}</strong>
-                      <span>{filters.q || filters.category || filters.from || filters.to ? 'Try adjusting your filters.' : 'Add your first income record to see it here.'}</span>
-                      {!filters.q && !filters.category && !filters.from && !filters.to && (
-                        <button className="button button-primary empty-add" onClick={() => setAdding(true)} type="button">Add your first income</button>
+                      <strong>{filtered ? t('empty.filteredTitle') : t('empty.title')}</strong>
+                      <span>{filtered ? t('empty.filteredHint') : t('empty.hint')}</span>
+                      {!filtered && (
+                        <button className="button button-primary empty-add" onClick={() => setAdding(true)} type="button">{t('empty.addFirst')}</button>
                       )}
                     </td></tr>
                   )}
                   {error && (
                     <tr><td className="empty-cell error-cell" colSpan={5}>
-                      <strong>We couldn’t load your income</strong><span>{error}</span>
-                      <button className="button button-quiet" onClick={() => setRefresh((current) => current + 1)} type="button">Try again</button>
+                      <strong>{t('errors.loadTitle')}</strong><span>{errorMessage(error.cause, error.action)}</span>
+                      <button className="button button-quiet" onClick={() => setRefresh((current) => current + 1)} type="button">{t('errors.retry')}</button>
                     </td></tr>
                   )}
                 </tbody>
               </table>
             </div>
             <footer className="table-footer">
-              <span>Showing <strong>{totalItems === 0 ? 0 : (page - 1) * filters.per_page + 1}–{Math.min(page * filters.per_page, totalItems)}</strong> of <strong>{totalItems}</strong></span>
+              <span>
+                <Trans
+                  components={{ strong: <strong /> }}
+                  i18nKey="table.showing"
+                  values={{ range, total: totalItems }}
+                />
+              </span>
               <div className="pagination">
-                <button aria-label="Previous page" disabled={page <= 1 || loading} onClick={() => changeFilter('page', page - 1)} type="button">←</button>
-                <span>Page <strong>{page}</strong> of <strong>{Math.max(totalPages, 1)}</strong></span>
-                <button aria-label="Next page" disabled={page >= totalPages || loading} onClick={() => changeFilter('page', page + 1)} type="button">→</button>
+                <button aria-label={t('table.previousPage')} disabled={page <= 1 || loading} onClick={() => changeFilter('page', page - 1)} type="button">←</button>
+                <span>
+                  <Trans
+                    components={{ strong: <strong /> }}
+                    i18nKey="table.page"
+                    values={{ page, pages: Math.max(totalPages, 1) }}
+                  />
+                </span>
+                <button aria-label={t('table.nextPage')} disabled={page >= totalPages || loading} onClick={() => changeFilter('page', page + 1)} type="button">→</button>
               </div>
             </footer>
           </section>
-          <p className="page-footnote">All amounts are shown in USD.</p>
+          <p className="page-footnote">{t('list.footnote')}</p>
         </div>
       </main>
 

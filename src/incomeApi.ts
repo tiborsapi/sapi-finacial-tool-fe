@@ -51,6 +51,17 @@ export interface IncomeInput {
   received_on: string;
 }
 
+/** An error answered by the API. `code` is stable and can be translated. */
+export class ApiRequestError extends Error {
+  constructor(
+    message: string,
+    readonly code: string | null,
+  ) {
+    super(message);
+    this.name = 'ApiRequestError';
+  }
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
@@ -69,7 +80,14 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
       typeof body.error === 'string'
         ? body.error
         : `Request failed (${response.status})`;
-    throw new Error(message);
+    const code =
+      typeof body === 'object' &&
+      body !== null &&
+      'code' in body &&
+      typeof body.code === 'string'
+        ? body.code
+        : null;
+    throw new ApiRequestError(message, code);
   }
 
   if (response.status === 204) {
