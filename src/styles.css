@@ -1396,3 +1396,75 @@ tr:hover .row-actions,
     transition-duration: 0.01ms !important;
   }
 }
+
+.nav-button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.source-housing { background: #eaf2fc; color: #5c83bb; }
+.source-food { background: #eaf5ef; color: #3b8f69; }
+.source-transport { background: #fff3e4; color: #c38536; }
+.source-utilities { background: #f1eefb; color: #806bb1; }
+.source-entertainment { background: #fceef5; color: #b5658e; }
+.source-healthcare { background: #fcf1f0; color: #b55858; }
+.source-savings { background: #e8f6ee; color: #1d8a65; }
+
+.budget-progress-cell {
+  min-width: 170px;
+}
+
+.budget-progress-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #43515a;
+}
+
+.budget-progress-meta small {
+  color: #8c969f;
+  font-weight: 500;
+}
+
+.budget-progress-track {
+  width: 100%;
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #edf0f1;
+}
+
+.budget-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 220ms ease;
+}
+
+.budget-bar-ok {
+  background: #1c8b68;
+}
+
+.budget-bar-warn {
+  background: #d49b4e;
+}
+
+.budget-bar-danger {
+  background: #c85252;
+}
+
+.budget-over-text {
+  color: #c85252 !important;
+}
+
+.budget-limit-sub {
+  color: #8c969f;
+  font-size: 10px;
+  font-weight: 500;
+}
