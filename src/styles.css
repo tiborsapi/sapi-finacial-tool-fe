@@ -1415,3 +1415,148 @@ tr:hover .row-actions,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ---------- Bank import ---------- */
+
+.form-notice {
+  margin: 0 0 14px;
+  padding: 9px 11px;
+  border-radius: 6px;
+  background: #eef7f3;
+  color: var(--green-dark);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.field-help {
+  margin: 0;
+  color: #647178;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.button-disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.bank-badge,
+.badge {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #e8f1fb;
+  color: #2f5e8c;
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.badge-muted {
+  background: #f0f2f3;
+  color: #6b767d;
+}
+
+.check-banner {
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.check-ok {
+  background: #eef7f3;
+  color: var(--green-dark);
+}
+
+.check-mismatch,
+.check-guessed {
+  background: #fff6e5;
+  color: #8a5a00;
+}
+
+.import-summary {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+
+.filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+
+.filter-tab {
+  padding: 5px 11px;
+  border: 1px solid #e6ebea;
+  border-radius: 999px;
+  background: #fff;
+  color: #647178;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.filter-tab-active {
+  border-color: var(--green);
+  background: #eef7f3;
+  color: var(--green-dark);
+  font-weight: 600;
+}
+
+.review-row td {
+  vertical-align: top;
+}
+
+.row-amber td:first-child {
+  box-shadow: inset 3px 0 0 #f0a92e;
+}
+
+.review-sub {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 10px;
+}
+
+.review-dep {
+  color: #2f5e8c;
+}
+
+.review-dup,
+.review-mismatch {
+  color: #8a5a00;
+}
+
+.principal-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: #647178;
+  font-size: 11px;
+}
+
+.principal-field input {
+  width: 96px;
+  padding: 4px 6px;
+}
+
+.import-password {
+  display: grid;
+  gap: 10px;
+  max-width: 460px;
+}
+
+.import-password h2,
+.import-password p {
+  margin: 0;
+}
+
+@media (max-width: 900px) {
+  .import-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

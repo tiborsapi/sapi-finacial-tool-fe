@@ -11,6 +11,12 @@ export interface MoneyRecord {
   received_on: string;
   created_at: string;
   updated_at: string;
+  /** "USD" for typed entries, "RON" for rows imported from a bank statement. */
+  currency?: string;
+  /** "manual" (typed) or "bt" (imported from a Banca Transilvania statement; read-only). */
+  origin?: string;
+  /** Detailed bank category of an imported row. */
+  bank_category?: string | null;
 }
 
 export interface RecordFilters {
@@ -33,6 +39,8 @@ export interface RecordList {
     total_pages: number;
   };
   total_amount_cents: number;
+  /** Totals per currency (typed entries are USD, imported bank rows RON). */
+  totals_by_currency?: { currency: string; total_cents: number }[];
 }
 
 export interface RecordInput {
@@ -43,7 +51,7 @@ export interface RecordInput {
   received_on: string;
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
+export async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     ...init,
     headers: {

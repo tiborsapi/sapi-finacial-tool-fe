@@ -1,5 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, Routes, Route } from 'react-router-dom';
+import { Routes, Route } from 'react-router-dom';
+import { BankImportPage } from './BankImportPage';
+import { recategorize } from './bankImport/api';
+import { categoriesFor, exKey } from './bankImport/categorize';
+import { formatMoney, formatTotals } from './money';
+import { IMPORT_ROUTE, Sidebar } from './Sidebar';
 import { EXPENSE, INCOME, type Kind } from './kinds';
 import {
   createRecord,
@@ -23,15 +28,6 @@ const initialFilters: RecordFilters = {
   sort_by: 'received_on',
   sort_order: 'desc',
 };
-
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
-function formatMoney(cents: number) {
-  return money.format(cents / 100);
-}
 
 function formatDate(date: string) {
   return new Intl.DateTimeFormat('en-US', {
@@ -186,6 +182,71 @@ function RecordForm({
   );
 }
 
+/** Imported bank rows are read-only except for their category. */
+function BankCategoryForm({
+  kind,
+  record,
+  onClose,
+  onSaved,
+}: {
+  kind: Kind;
+  record: MoneyRecord;
+  onClose: () => void;
+  onSaved: (updated: number) => void;
+}) {
+  const direction = kind.name === 'income' ? 'in' : 'out';
+  const [category, setCategory] = useState(record.bank_category ?? 'other');
+  const [error, setError] = useState('');
+  const [saving, setSaving] = useState(false);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setSaving(true);
+    setError('');
+    try {
+      const result = await recategorize(kind.apiPath, record.id, category, exKey(direction, record.source));
+      onSaved(result.updated);
+    } catch (saveError) {
+      setError(saveError instanceof Error ? saveError.message : 'Could not change the category.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="modal-backdrop" onMouseDown={(event) => {
+      if (event.target === event.currentTarget) onClose();
+    }}>
+      <section aria-labelledby="bank-category-title" aria-modal="true" className="modal" role="dialog">
+        <div className="modal-heading">
+          <div>
+            <p className="eyebrow">IMPORTED FROM YOUR BANK</p>
+            <h2 id="bank-category-title">Change category</h2>
+          </div>
+          <button aria-label="Close dialog" className="icon-button" onClick={onClose} type="button">×</button>
+        </div>
+        <form className="income-form" onSubmit={submit}>
+          <p className="field-help">
+            <strong>{record.source}</strong> · {formatMoney(record.amount_cents, record.currency)} on {formatDate(record.received_on)}.
+            Bank entries can only be recategorized. Every imported {kind.noun} from the same name changes too, and future imports remember it.
+          </p>
+          <label>
+            Category
+            <select autoFocus onChange={(event) => setCategory(event.target.value)} value={category}>
+              {categoriesFor(direction).map((item) => <option key={item.id} value={item.id}>{item.icon} {item.label} ({item.app})</option>)}
+            </select>
+          </label>
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <div className="modal-actions">
+            <button className="button button-quiet" onClick={onClose} type="button">Cancel</button>
+            <button className="button button-primary" disabled={saving} type="submit">{saving ? 'Saving…' : 'Save category'}</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  );
+}
+
 function RecordsPage({ kind }: { kind: Kind }) {
   const [filters, setFilters] = useState(initialFilters);
   const [searchText, setSearchText] = useState('');
@@ -197,6 +258,7 @@ function RecordsPage({ kind }: { kind: Kind }) {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -275,37 +337,18 @@ function RecordsPage({ kind }: { kind: Kind }) {
     }
   }
 
+  const isBankRow = (record: MoneyRecord) => record.origin === 'bt';
+  const editingBankRow = editing !== null && isBankRow(editing);
+  const currencies = result?.totals_by_currency ?? [];
+  const singleCurrency = currencies.length <= 1 ? (currencies[0]?.currency ?? 'USD') : null;
+
   const page = result?.pagination.page ?? filters.page;
   const totalPages = result?.pagination.total_pages ?? 0;
   const totalItems = result?.pagination.total_items ?? 0;
 
   return (
     <div className="app-shell">
-      <aside className="sidebar">
-        <a aria-label="Finance Management home" className="brand" href="/">
-          <span className="brand-mark">f.</span>
-          <span className="brand-name">fin<span>well</span></span>
-        </a>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav aria-label="Main navigation" className="side-nav">
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">◫</span>Overview</span>
-          <Link aria-current={kind === INCOME ? 'page' : undefined} className={`nav-item${kind === INCOME ? ' nav-item-active' : ''}`} to={INCOME.route}><span className="nav-icon">↗</span>Income</Link>
-          <Link aria-current={kind === EXPENSE ? 'page' : undefined} className={`nav-item${kind === EXPENSE ? ' nav-item-active' : ''}`} to={EXPENSE.route}><span className="nav-icon">↘</span>Expenses</Link>
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">▤</span>Reports</span>
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-tip">
-            <span className="tip-spark">✳</span>
-            <strong>Small steps add up.</strong>
-            <span>Keep your money story in one place.</span>
-          </div>
-          <div className="profile">
-            <span className="avatar">Y</span>
-            <span><strong>Your workspace</strong><small>Personal account</small></span>
-            <span className="profile-menu">···</span>
-          </div>
-        </div>
-      </aside>
+      <Sidebar active={kind.name} />
 
       <main className="main-content">
         <header className="topbar">
@@ -330,7 +373,7 @@ function RecordsPage({ kind }: { kind: Kind }) {
           <section aria-label={`${kind.title} summary`} className="summary-grid">
             <article className="summary-card summary-main">
               <div className="summary-label">TOTAL {kind.title.toUpperCase()} <span className="summary-icon">↗</span></div>
-              <div className="summary-value">{loading && !result ? '—' : formatMoney(result?.total_amount_cents ?? 0)}</div>
+              <div className="summary-value">{loading && !result ? '—' : formatTotals(result?.totals_by_currency, result?.total_amount_cents ?? 0)}</div>
               <div className="summary-foot"><span className="summary-accent">↗</span> Across your filtered records</div>
               <div aria-hidden="true" className="summary-decoration"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
             </article>
@@ -341,7 +384,7 @@ function RecordsPage({ kind }: { kind: Kind }) {
             </article>
             <article className="summary-card">
               <div className="summary-label">AVERAGE ENTRY <span className="summary-icon summary-icon-soft">◷</span></div>
-              <div className="summary-value summary-value-dark">{loading && !result ? '—' : formatMoney(totalItems ? Math.round((result?.total_amount_cents ?? 0) / totalItems) : 0)}</div>
+              <div className="summary-value summary-value-dark">{loading && !result ? '—' : singleCurrency ? formatMoney(totalItems ? Math.round((result?.total_amount_cents ?? 0) / totalItems) : 0, singleCurrency) : 'Mixed currencies'}</div>
               <div className="summary-foot">Average across matching records</div>
             </article>
           </section>
@@ -391,6 +434,7 @@ function RecordsPage({ kind }: { kind: Kind }) {
             </div>
 
             {deleteError && <p className="form-error" role="alert">{deleteError}</p>}
+            {notice && <p className="form-notice" role="status">{notice}</p>}
 
             <div aria-live="polite" className="table-wrap">
               <table>
@@ -414,16 +458,22 @@ function RecordsPage({ kind }: { kind: Kind }) {
                       <td>
                         <div className="source-cell">
                           <span className={`source-avatar source-${record.category.toLowerCase()}`}>{record.source.trim().charAt(0).toUpperCase()}</span>
-                          <span><strong>{record.source}</strong><small>{record.description || kind.defaultNote}</small></span>
+                          <span><strong>{record.source}</strong><small>{isBankRow(record) && <span className="bank-badge">BT import</span>}{record.description || kind.defaultNote}</small></span>
                         </div>
                       </td>
                       <td><span className={categoryClass(record.category)}><i />{record.category}</span></td>
                       <td className="date-cell">{formatDate(record.received_on)}</td>
-                      <td className={`amount-cell amount-${kind.name}`}>{kind.sign}{formatMoney(record.amount_cents)}</td>
+                      <td className={`amount-cell amount-${kind.name}`}>{kind.sign}{formatMoney(record.amount_cents, record.currency)}</td>
                       <td>
                         <div className="row-actions">
-                          <button aria-label={`Edit ${record.source}`} className="row-action" disabled={busy} onClick={() => setEditing(record)} type="button">Edit</button>
-                          <button aria-label={`Delete ${record.source}`} className="row-action row-action-delete" disabled={busy} onClick={() => void removeRecord(record)} type="button">Delete</button>
+                          {isBankRow(record) ? (
+                            <button aria-label={`Change category of ${record.source}`} className="row-action" disabled={busy} onClick={() => setEditing(record)} type="button">Category</button>
+                          ) : (
+                            <>
+                              <button aria-label={`Edit ${record.source}`} className="row-action" disabled={busy} onClick={() => setEditing(record)} type="button">Edit</button>
+                              <button aria-label={`Delete ${record.source}`} className="row-action row-action-delete" disabled={busy} onClick={() => void removeRecord(record)} type="button">Delete</button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -456,11 +506,23 @@ function RecordsPage({ kind }: { kind: Kind }) {
               </div>
             </footer>
           </section>
-          <p className="page-footnote">All amounts are shown in USD.</p>
+          <p className="page-footnote">Amounts you type are in USD. Rows imported from your bank are in lei.</p>
         </div>
       </main>
 
-      {(adding || editing) && (
+      {editing && editingBankRow && (
+        <BankCategoryForm
+          kind={kind}
+          record={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            setEditing(null);
+            setNotice(`Category changed on ${updated} imported ${updated === 1 ? kind.noun : `${kind.noun} records`} with this name.`);
+            setRefresh((current) => current + 1);
+          }}
+        />
+      )}
+      {(adding || (editing && !editingBankRow)) && (
         <RecordForm
           kind={kind}
           record={editing}
@@ -483,6 +545,7 @@ export default function App() {
       {/* `key` resets all page state when switching between income and expenses. */}
       <Route path={INCOME.route} element={<RecordsPage key={INCOME.name} kind={INCOME} />} />
       <Route path={EXPENSE.route} element={<RecordsPage key={EXPENSE.name} kind={EXPENSE} />} />
+      <Route path={IMPORT_ROUTE} element={<BankImportPage />} />
     </Routes>
   );
 }
