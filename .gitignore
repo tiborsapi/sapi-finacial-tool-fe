@@ -3,3 +3,7 @@ dist/
 .vite/
 coverage/
 *.log
+
+# Bank statements are private: never commit one. Only the made-up test fixtures are allowed.
+*.pdf
+!src/bankImport/fixtures/pdf/*.pdf

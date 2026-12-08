@@ -21,6 +21,14 @@ export default defineConfig(({ mode }) => {
     test: {
       globals: true,
       environment: 'jsdom',
+      coverage: {
+        provider: 'v8',
+        reporter: ['text', 'html'],
+        // The bank import is held to a coverage bar of its own.
+        include: ['src/bankImport/**/*.ts', 'src/BankImportPage.tsx'],
+        exclude: ['src/bankImport/**/*.test.ts', 'src/bankImport/fixtures/**', 'src/bankImport/browserReader.ts'],
+        thresholds: { lines: 90, branches: 90, functions: 90, statements: 90 },
+      },
     },
   };
 });
