@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Routes, Route } from 'react-router-dom';
+import InvoicesPage from './InvoicesPage';
 import {
   createIncome,
   deleteIncome,
@@ -289,6 +290,7 @@ function DashboardPage() {
           <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">◫</span>Overview</span>
           <a aria-current="page" className="nav-item nav-item-active" href="#income"><span className="nav-icon">↗</span>Income</a>
           <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">↘</span>Expenses</span>
+          <a className="nav-item" href="/invoices"><span className="nav-icon">▤</span>Invoices</a>
           <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">▤</span>Reports</span>
         </nav>
         <div className="sidebar-bottom">
@@ -476,6 +478,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<DashboardPage />} />
+      <Route path="/invoices" element={<InvoicesPage />} />
     </Routes>
   );
 }
