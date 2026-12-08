@@ -29,6 +29,7 @@ const fetchMock = vi.fn<typeof fetch>();
 const income = {
   id: 'income-1',
   amount_cents: 123450,
+  currency: 'USD',
   source: 'Acme',
   category: 'Salary',
   description: null,

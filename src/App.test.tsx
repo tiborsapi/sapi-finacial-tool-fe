@@ -133,6 +133,7 @@ describe('Income dashboard', () => {
     expect(createCall?.[0]).toBe('/api/incomes');
     expect(JSON.parse(String(createCall?.[1]?.body))).toEqual({
       amount_cents: 420050,
+      currency: 'USD',
       source: 'Monthly salary',
       category: 'Salary',
       description: null,
@@ -181,6 +182,7 @@ describe('Income dashboard', () => {
       return {
         id: `income-${index + 1}`,
         amount_cents: (index + 1) * 100,
+        currency: 'USD',
         source: `Income ${day}`,
         category: index % 2 === 0 ? 'Salary' : 'Other',
         description: null,

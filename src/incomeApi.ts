@@ -7,12 +7,17 @@ export const INCOME_CATEGORIES = [
 ] as const;
 
 export type IncomeCategory = (typeof INCOME_CATEGORIES)[number];
+
+/** Mirrors the backend's supported list (GET /api/currencies). */
+export const CURRENCIES = ['USD', 'EUR', 'GBP', 'CHF', 'HUF', 'RON'] as const;
+export type CurrencyCode = (typeof CURRENCIES)[number];
 export type IncomeSortField = 'received_on' | 'amount' | 'source' | 'category';
 export type SortOrder = 'asc' | 'desc';
 
 export interface Income {
   id: string;
   amount_cents: number;
+  currency: CurrencyCode;
   source: string;
   category: IncomeCategory;
   description: string | null;
@@ -45,6 +50,7 @@ export interface IncomeList {
 
 export interface IncomeInput {
   amount_cents: number;
+  currency: CurrencyCode;
   source: string;
   category: IncomeCategory;
   description: string | null;

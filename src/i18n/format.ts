@@ -1,9 +1,9 @@
 import { LANGUAGES, type Language } from './index';
 
-export function formatMoney(cents: number, language: Language) {
+export function formatMoney(cents: number, language: Language, currency = 'USD') {
   return new Intl.NumberFormat(LANGUAGES[language].locale, {
     style: 'currency',
-    currency: 'USD',
+    currency,
   }).format(cents / 100);
 }
 

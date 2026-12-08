@@ -7,10 +7,12 @@ import { amountInputValue, amountToCents, formatDate, formatMoney } from './i18n
 import {
   ApiRequestError,
   createIncome,
+  CURRENCIES,
   deleteIncome,
   INCOME_CATEGORIES,
   listIncomes,
   updateIncome,
+  type CurrencyCode,
   type Income,
   type IncomeFilters,
   type IncomeInput,
@@ -93,6 +95,7 @@ function IncomeForm({
   const [category, setCategory] = useState<(typeof INCOME_CATEGORIES)[number]>(
     income?.category ?? 'Salary',
   );
+  const [currency, setCurrency] = useState<CurrencyCode>(income?.currency ?? 'USD');
   const [receivedOn, setReceivedOn] = useState(income?.received_on ?? today());
   const [description, setDescription] = useState(income?.description ?? '');
   const [invalidAmount, setInvalidAmount] = useState(false);
@@ -110,6 +113,7 @@ function IncomeForm({
     try {
       await onSave({
         amount_cents: amountCents,
+        currency,
         source: source.trim(),
         category,
         description: description.trim() || null,
@@ -159,7 +163,7 @@ function IncomeForm({
           </label>
           <div className="form-row">
             <label>
-              {t('form.amount')} <span className="field-note">USD</span>
+              {t('form.amount')}
               <input
                 inputMode="decimal"
                 onChange={(event) => setAmount(event.target.value)}
@@ -169,21 +173,29 @@ function IncomeForm({
               />
             </label>
             <label>
+              {t('form.currency')}
+              <select onChange={(event) => setCurrency(event.target.value as CurrencyCode)} value={currency}>
+                {CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="form-row">
+            <label>
               {t('form.category')}
               <select onChange={(event) => setCategory(event.target.value as typeof category)} value={category}>
                 {INCOME_CATEGORIES.map((item) => <option key={item} value={item}>{t(`category.${item}`)}</option>)}
               </select>
             </label>
+            <label>
+              {t('form.receivedOn')}
+              <input
+                onChange={(event) => setReceivedOn(event.target.value)}
+                required
+                type="date"
+                value={receivedOn}
+              />
+            </label>
           </div>
-          <label>
-            {t('form.receivedOn')}
-            <input
-              onChange={(event) => setReceivedOn(event.target.value)}
-              required
-              type="date"
-              value={receivedOn}
-            />
-          </label>
           <label>
             {t('form.note')} <span className="field-note">{t('form.optional')}</span>
             <textarea
@@ -443,7 +455,7 @@ function DashboardPage() {
                       </td>
                       <td><span className={categoryClass(income.category)}><i />{t(`category.${income.category}`)}</span></td>
                       <td className="date-cell">{formatDate(income.received_on, language)}</td>
-                      <td className="amount-cell">+{formatMoney(income.amount_cents, language)}</td>
+                      <td className="amount-cell">+{formatMoney(income.amount_cents, language, income.currency)}</td>
                       <td>
                         <div className="row-actions">
                           <button aria-label={t('table.editLabel', { name: income.source })} className="row-action" disabled={busy} onClick={() => setEditing(income)} type="button">{t('table.edit')}</button>
