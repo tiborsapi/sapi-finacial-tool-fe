@@ -1396,3 +1396,77 @@ tr:hover .row-actions,
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Invoices */
+
+.form-field {
+  display: grid;
+  gap: 7px;
+}
+
+.form-field label {
+  display: block;
+}
+
+.field-error {
+  color: #a7534c;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.income-form [aria-invalid='true'] {
+  border-color: #e2b4ae;
+}
+
+.filter-checkbox {
+  gap: 7px;
+  color: #56636a;
+  cursor: pointer;
+  font-size: 10px;
+}
+
+.filter-checkbox input {
+  accent-color: var(--green);
+}
+
+.summary-value-overdue {
+  color: #b2544b;
+}
+
+.invoice-issued { background: #eaf5ef; color: #3b8f69; }
+.invoice-received { background: #eaf2fc; color: #5c83bb; }
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  font-size: 9px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+}
+
+.status-open { background: #edf3fa; color: #5e7fa8; }
+.status-open i { background: #789bc7; }
+.status-paid { background: #edf7f1; color: #55866b; }
+.status-paid i { background: #6dad83; }
+.status-cancelled { background: #f4f0f1; color: #90737a; }
+.status-cancelled i { background: #a8858d; }
+.status-overdue { background: #fdf2f0; color: #a7534c; }
+.status-overdue i { background: #d06a5f; }
+
+.row-action-pay {
+  color: #1c8b68;
+  font-weight: 600;
+}
+
+.action-error {
+  margin: 0 22px 12px;
+}

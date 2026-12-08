@@ -21,6 +21,16 @@ export default defineConfig(({ mode }) => {
     test: {
       globals: true,
       environment: 'jsdom',
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.{ts,tsx}'],
+        exclude: ['src/**/*.test.{ts,tsx}', 'src/main.tsx'],
+        reporter: ['text', 'html'],
+        thresholds: {
+          // The invoices module is held to a high bar; raise the others as they gain tests.
+          'src/invoices/**': { statements: 95, branches: 90, functions: 85, lines: 95 },
+        },
+      },
     },
   };
 });

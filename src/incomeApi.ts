@@ -1,3 +1,5 @@
+import { queryString, request } from './http';
+
 export const INCOME_CATEGORIES = [
   'Salary',
   'Freelance',
@@ -51,39 +53,8 @@ export interface IncomeInput {
   received_on: string;
 }
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, {
-    ...init,
-    headers: {
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-      ...init?.headers,
-    },
-  });
-
-  if (!response.ok) {
-    const body: unknown = await response.json().catch(() => null);
-    const message =
-      typeof body === 'object' &&
-      body !== null &&
-      'error' in body &&
-      typeof body.error === 'string'
-        ? body.error
-        : `Request failed (${response.status})`;
-    throw new Error(message);
-  }
-
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  return response.json() as Promise<T>;
-}
-
 export function listIncomes(filters: IncomeFilters, signal?: AbortSignal) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters)) {
-    if (value !== '') params.set(key, String(value));
-  }
-  return request<IncomeList>(`/api/incomes?${params}`, { signal });
+  return request<IncomeList>(`/api/incomes?${queryString({ ...filters })}`, { signal });
 }
 
 export function createIncome(input: IncomeInput) {

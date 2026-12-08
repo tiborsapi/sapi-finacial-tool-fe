@@ -1,5 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Routes, Route } from 'react-router-dom';
+import AppShell from './AppShell';
+import { amountToCents, centsToAmount, formatDate, formatMoney, today } from './format';
 import {
   createIncome,
   deleteIncome,
@@ -11,6 +13,7 @@ import {
   type IncomeInput,
   type IncomeSortField,
 } from './incomeApi';
+import InvoicesPage from './invoices/InvoicesPage';
 
 const initialFilters: IncomeFilters = {
   page: 1,
@@ -22,35 +25,6 @@ const initialFilters: IncomeFilters = {
   sort_by: 'received_on',
   sort_order: 'desc',
 };
-
-const money = new Intl.NumberFormat('en-US', {
-  style: 'currency',
-  currency: 'USD',
-});
-
-function formatMoney(cents: number) {
-  return money.format(cents / 100);
-}
-
-function formatDate(date: string) {
-  return new Intl.DateTimeFormat('en-US', {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  }).format(new Date(`${date}T00:00:00`));
-}
-
-function today() {
-  const date = new Date();
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-}
-
-function amountToCents(value: string) {
-  const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(value.trim());
-  if (!match) return null;
-  const cents = Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
-}
 
 function categoryClass(category: string) {
   return `category category-${category.toLowerCase()}`;
@@ -67,7 +41,7 @@ function IncomeForm({
 }) {
   const [source, setSource] = useState(income?.source ?? '');
   const [amount, setAmount] = useState(
-    income ? (income.amount_cents / 100).toFixed(2) : '',
+    income ? centsToAmount(income.amount_cents) : '',
   );
   const [category, setCategory] = useState<(typeof INCOME_CATEGORIES)[number]>(
     income?.category ?? 'Salary',
@@ -278,41 +252,7 @@ function DashboardPage() {
   const totalItems = result?.pagination.total_items ?? 0;
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <a aria-label="Finance Management home" className="brand" href="/">
-          <span className="brand-mark">f.</span>
-          <span className="brand-name">fin<span>well</span></span>
-        </a>
-        <div className="workspace-label">WORKSPACE</div>
-        <nav aria-label="Main navigation" className="side-nav">
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">◫</span>Overview</span>
-          <a aria-current="page" className="nav-item nav-item-active" href="#income"><span className="nav-icon">↗</span>Income</a>
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">↘</span>Expenses</span>
-          <span aria-disabled="true" className="nav-item nav-item-muted"><span className="nav-icon">▤</span>Reports</span>
-        </nav>
-        <div className="sidebar-bottom">
-          <div className="sidebar-tip">
-            <span className="tip-spark">✳</span>
-            <strong>Small steps add up.</strong>
-            <span>Keep your money story in one place.</span>
-          </div>
-          <div className="profile">
-            <span className="avatar">Y</span>
-            <span><strong>Your workspace</strong><small>Personal account</small></span>
-            <span className="profile-menu">···</span>
-          </div>
-        </div>
-      </aside>
-
-      <main className="main-content">
-        <header className="topbar">
-          <div className="breadcrumb">Workspace <span>/</span> <strong>Income</strong></div>
-          <div className="topbar-right">
-            <span aria-label="Profile" className="avatar avatar-small">Y</span>
-          </div>
-        </header>
-
+    <AppShell title="Income">
         <div className="page-content">
           <section className="welcome-row">
             <div>
@@ -454,7 +394,6 @@ function DashboardPage() {
           </section>
           <p className="page-footnote">All amounts are shown in USD.</p>
         </div>
-      </main>
 
       {(adding || editing) && (
         <IncomeForm
@@ -468,7 +407,7 @@ function DashboardPage() {
           onSave={saveIncome}
         />
       )}
-    </div>
+    </AppShell>
   );
 }
 
@@ -476,6 +415,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<DashboardPage />} />
+      <Route path="/invoices" element={<InvoicesPage />} />
     </Routes>
   );
 }
