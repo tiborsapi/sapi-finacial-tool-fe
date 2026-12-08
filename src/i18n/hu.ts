@@ -8,6 +8,10 @@ export const hu: Messages = {
   language: {
     label: 'Nyelv',
   },
+  currency: {
+    display: 'Megjelenítési pénznem',
+    noRate: 'Nincs árfolyam',
+  },
   nav: {
     workspace: 'MUNKATERÜLET',
     main: 'Főnavigáció',
@@ -40,6 +44,9 @@ export const hu: Messages = {
     foundFoot: 'A jelenlegi szűrőknek megfelelő',
     average: 'ÁTLAGOS TÉTEL',
     averageFoot: 'A találatok átlaga',
+    ratesAsOf: 'Átváltva a(z) {{date}} árfolyamokkal',
+    incomplete_one: '{{count}} tételt nem sikerült átváltani. Az összeg hiányos.',
+    incomplete_other: '{{count}} tételt nem sikerült átváltani. Az összeg hiányos.',
   },
   list: {
     label: 'Bevételi tranzakciók',
@@ -47,7 +54,7 @@ export const hu: Messages = {
     subtitle: 'Kövesd minden beérkező pénzedet.',
     count_one: '{{count}} tétel',
     count_other: '{{count}} tétel',
-    footnote: 'Minden összeg USD-ben értendő.',
+    footnote: 'Az összesítések pénzneme: {{currency}}.',
   },
   filters: {
     searchLabel: 'Bevétel keresése',

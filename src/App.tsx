@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Routes, Route } from 'react-router-dom';
+import { loadDisplayCurrency, saveDisplayCurrency } from './displayCurrency';
 import { currentLanguage, LANGUAGES } from './i18n';
 import { en } from './i18n/en';
 import { amountInputValue, amountToCents, formatDate, formatMoney } from './i18n/format';
@@ -19,7 +20,7 @@ import {
   type IncomeSortField,
 } from './incomeApi';
 
-const initialFilters: IncomeFilters = {
+const initialFilters: Omit<IncomeFilters, 'display_currency'> = {
   page: 1,
   per_page: 8,
   q: '',
@@ -79,10 +80,12 @@ function LanguageSwitcher() {
 
 function IncomeForm({
   income,
+  defaultCurrency,
   onClose,
   onSave,
 }: {
   income: Income | null;
+  defaultCurrency: CurrencyCode;
   onClose: () => void;
   onSave: (input: IncomeInput) => Promise<void>;
 }) {
@@ -95,7 +98,7 @@ function IncomeForm({
   const [category, setCategory] = useState<(typeof INCOME_CATEGORIES)[number]>(
     income?.category ?? 'Salary',
   );
-  const [currency, setCurrency] = useState<CurrencyCode>(income?.currency ?? 'USD');
+  const [currency, setCurrency] = useState<CurrencyCode>(income?.currency ?? defaultCurrency);
   const [receivedOn, setReceivedOn] = useState(income?.received_on ?? today());
   const [description, setDescription] = useState(income?.description ?? '');
   const [invalidAmount, setInvalidAmount] = useState(false);
@@ -223,7 +226,10 @@ function DashboardPage() {
   const { t } = useTranslation();
   const errorMessage = useErrorMessage();
   const language = currentLanguage();
-  const [filters, setFilters] = useState(initialFilters);
+  const [filters, setFilters] = useState<IncomeFilters>(() => ({
+    ...initialFilters,
+    display_currency: loadDisplayCurrency(),
+  }));
   const [searchText, setSearchText] = useState('');
   const [result, setResult] = useState<Awaited<ReturnType<typeof listIncomes>> | null>(null);
   const [loading, setLoading] = useState(true);
@@ -279,6 +285,12 @@ function DashboardPage() {
     }));
   }
 
+  function changeDisplayCurrency(currency: CurrencyCode) {
+    saveDisplayCurrency(currency);
+    // Only the presentation changes, so filters and page are kept.
+    setFilters((current) => ({ ...current, display_currency: currency }));
+  }
+
   async function saveIncome(input: IncomeInput) {
     setBusy(true);
     try {
@@ -313,6 +325,10 @@ function DashboardPage() {
   const page = result?.pagination.page ?? filters.page;
   const totalPages = result?.pagination.total_pages ?? 0;
   const totalItems = result?.pagination.total_items ?? 0;
+  // Use the currency of the loaded data, so figures and symbols never mismatch.
+  const shownCurrency = result?.display_currency ?? 'USD';
+  const unconverted = result?.unconverted_count ?? 0;
+  const convertedItems = totalItems - unconverted;
   const filtered = Boolean(filters.q || filters.category || filters.from || filters.to);
   const range = `${totalItems === 0 ? 0 : (page - 1) * filters.per_page + 1}–${Math.min(page * filters.per_page, totalItems)}`;
 
@@ -349,6 +365,14 @@ function DashboardPage() {
           <div className="breadcrumb">{t('breadcrumb.workspace')} <span>/</span> <strong>{t('nav.income')}</strong></div>
           <div className="topbar-right">
             <LanguageSwitcher />
+            <select
+              aria-label={t('currency.display')}
+              className="language-switcher"
+              onChange={(event) => changeDisplayCurrency(event.target.value as CurrencyCode)}
+              value={filters.display_currency}
+            >
+              {CURRENCIES.map((code) => <option key={code} value={code}>{code}</option>)}
+            </select>
             <span aria-label={t('sidebar.profile')} className="avatar avatar-small">Y</span>
           </div>
         </header>
@@ -368,8 +392,8 @@ function DashboardPage() {
           <section aria-label={t('summary.label')} className="summary-grid">
             <article className="summary-card summary-main">
               <div className="summary-label">{t('summary.total')} <span className="summary-icon">↗</span></div>
-              <div className="summary-value">{loading && !result ? '—' : formatMoney(result?.total_amount_cents ?? 0, language)}</div>
-              <div className="summary-foot"><span className="summary-accent">↗</span> {t('summary.totalFoot')}</div>
+              <div className="summary-value">{loading && !result ? '—' : formatMoney(result?.total_amount_cents ?? 0, language, shownCurrency)}</div>
+              <div className="summary-foot"><span className="summary-accent">↗</span> {result?.rates_as_of ? t('summary.ratesAsOf', { date: formatDate(result.rates_as_of, language) }) : t('summary.totalFoot')}</div>
               <div aria-hidden="true" className="summary-decoration"><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /><i /></div>
             </article>
             <article className="summary-card">
@@ -379,10 +403,14 @@ function DashboardPage() {
             </article>
             <article className="summary-card">
               <div className="summary-label">{t('summary.average')} <span className="summary-icon summary-icon-soft">◷</span></div>
-              <div className="summary-value summary-value-dark">{loading && !result ? '—' : formatMoney(totalItems ? Math.round((result?.total_amount_cents ?? 0) / totalItems) : 0, language)}</div>
+              <div className="summary-value summary-value-dark">{loading && !result ? '—' : formatMoney(convertedItems > 0 ? Math.round((result?.total_amount_cents ?? 0) / convertedItems) : 0, language, shownCurrency)}</div>
               <div className="summary-foot">{t('summary.averageFoot')}</div>
             </article>
           </section>
+
+          {result?.incomplete && (
+            <p className="conversion-warning" role="status">⚠ {t('summary.incomplete', { count: unconverted })}</p>
+          )}
 
           <section aria-label={t('list.label')} className="transactions-panel" id="income">
             <div className="panel-heading">
@@ -455,7 +483,16 @@ function DashboardPage() {
                       </td>
                       <td><span className={categoryClass(income.category)}><i />{t(`category.${income.category}`)}</span></td>
                       <td className="date-cell">{formatDate(income.received_on, language)}</td>
-                      <td className="amount-cell">+{formatMoney(income.amount_cents, language, income.currency)}</td>
+                      <td className="amount-cell">
+                        +{formatMoney(income.amount_cents, language, income.currency)}
+                        {income.currency !== shownCurrency && income.converted_amount_cents !== undefined && (
+                          <small className="converted-amount">
+                            {income.converted_amount_cents === null
+                              ? t('currency.noRate')
+                              : `≈ ${formatMoney(income.converted_amount_cents, language, shownCurrency)}`}
+                          </small>
+                        )}
+                      </td>
                       <td>
                         <div className="row-actions">
                           <button aria-label={t('table.editLabel', { name: income.source })} className="row-action" disabled={busy} onClick={() => setEditing(income)} type="button">{t('table.edit')}</button>
@@ -504,12 +541,13 @@ function DashboardPage() {
               </div>
             </footer>
           </section>
-          <p className="page-footnote">{t('list.footnote')}</p>
+          <p className="page-footnote">{t('list.footnote', { currency: shownCurrency })}</p>
         </div>
       </main>
 
       {(adding || editing) && (
         <IncomeForm
+          defaultCurrency={filters.display_currency}
           income={editing}
           onClose={() => {
             if (!busy) {

@@ -24,6 +24,8 @@ export interface Income {
   received_on: string;
   created_at: string;
   updated_at: string;
+  /** Amount in the list's display currency; null when no rate is available. */
+  converted_amount_cents?: number | null;
 }
 
 export interface IncomeFilters {
@@ -33,6 +35,7 @@ export interface IncomeFilters {
   category: string;
   from: string;
   to: string;
+  display_currency: CurrencyCode;
   sort_by: IncomeSortField;
   sort_order: SortOrder;
 }
@@ -46,6 +49,10 @@ export interface IncomeList {
     total_pages: number;
   };
   total_amount_cents: number;
+  display_currency?: CurrencyCode;
+  incomplete?: boolean;
+  unconverted_count?: number;
+  rates_as_of?: string | null;
 }
 
 export interface IncomeInput {

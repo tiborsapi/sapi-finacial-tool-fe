@@ -274,6 +274,23 @@ textarea:focus-visible {
   font-size: 11px;
 }
 
+.converted-amount {
+  display: block;
+  color: #8c969f;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.conversion-warning {
+  margin: 0 0 18px;
+  padding: 11px 14px;
+  border: 1px solid #f0dfb8;
+  border-radius: 9px;
+  background: #fff8e8;
+  color: #8a6420;
+  font-size: 12px;
+}
+
 .sync-status {
   display: flex;
   align-items: center;

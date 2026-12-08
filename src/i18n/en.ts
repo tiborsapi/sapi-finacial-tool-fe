@@ -10,6 +10,10 @@ export const en = {
   language: {
     label: 'Language',
   },
+  currency: {
+    display: 'Display currency',
+    noRate: 'No exchange rate',
+  },
   nav: {
     workspace: 'WORKSPACE',
     main: 'Main navigation',
@@ -42,6 +46,9 @@ export const en = {
     foundFoot: 'Matching your current filters',
     average: 'AVERAGE ENTRY',
     averageFoot: 'Average across matching records',
+    ratesAsOf: 'Converted with rates of {{date}}',
+    incomplete_one: '{{count}} record could not be converted. The total is incomplete.',
+    incomplete_other: '{{count}} records could not be converted. The total is incomplete.',
   },
   list: {
     label: 'Income transactions',
@@ -49,7 +56,7 @@ export const en = {
     subtitle: 'Keep track of every dollar coming in.',
     count_one: '{{count}} record',
     count_other: '{{count}} records',
-    footnote: 'All amounts are shown in USD.',
+    footnote: 'Totals are shown in {{currency}}.',
   },
   filters: {
     searchLabel: 'Search income',
