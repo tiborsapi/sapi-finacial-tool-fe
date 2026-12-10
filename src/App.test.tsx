@@ -41,6 +41,7 @@ beforeEach(() => {
       const inputData = JSON.parse(String(init.body)) as IncomeInput;
       const created: Income = {
         ...inputData,
+        archived: false,
         id: 'income-1',
         created_at: '2026-05-01T10:00:00Z',
         updated_at: '2026-05-01T10:00:00Z',
@@ -53,12 +54,21 @@ beforeEach(() => {
       const inputData = JSON.parse(String(init.body)) as IncomeInput;
       const updated: Income = {
         ...inputData,
+        archived: false,
         id: 'income-1',
         created_at: '2026-05-01T10:00:00Z',
         updated_at: '2026-05-02T10:00:00Z',
       };
       incomes = [updated];
       return response(updated);
+    }
+
+    if (init?.method === 'PATCH') {
+      const id = String(input).split('/')[3];
+      const income = incomes.find((record) => record.id === id);
+      if (!income) return response({ error: 'Income record not found' }, 404);
+      income.archived = JSON.parse(String(init.body)).archived;
+      return response(income);
     }
 
     if (init?.method === 'DELETE') {
@@ -72,6 +82,7 @@ beforeEach(() => {
       const page = Number(params.get('page') ?? '1');
       const perPage = Number(params.get('per_page') ?? '8');
       const filtered = incomes
+        .filter((income) => income.archived === (params.get('archived') === 'true'))
         .filter((income) => !params.get('q') || `${income.source} ${income.description ?? ''}`.toLowerCase().includes(params.get('q')!.toLowerCase()))
         .filter((income) => !params.get('category') || income.category === params.get('category'))
         .filter((income) => !params.get('from') || income.received_on >= params.get('from')!)
@@ -107,6 +118,21 @@ afterEach(() => {
   vi.unstubAllGlobals();
   fetchMock.mockReset();
 });
+
+function incomeFixture(index: number, archived = false): Income {
+  const day = String(index + 1).padStart(2, '0');
+  return {
+    id: `income-${index + 1}`,
+    amount_cents: (index + 1) * 100,
+    source: `Income ${day}`,
+    category: index % 2 === 0 ? 'Salary' : 'Other',
+    description: null,
+    received_on: `2026-01-${day}`,
+    created_at: '2026-01-01T10:00:00Z',
+    updated_at: '2026-01-01T10:00:00Z',
+    archived,
+  };
+}
 
 describe('Income dashboard', () => {
   it('creates, edits, and deletes income records', async () => {
@@ -175,20 +201,44 @@ describe('Income dashboard', () => {
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === 'POST')).toBe(false);
   });
 
+  it('moves an income between views and corrects an empty last page', async () => {
+    incomes = Array.from({ length: 9 }, (_, index) => incomeFixture(index));
+    render(<MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}><App /></MemoryRouter>);
+
+    await screen.findByText('Income 09');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Archive Income 01' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Income archived.');
+    await screen.findByText('Income 09');
+    expect(screen.queryByText('Income 01')).toBeNull();
+    expect(document.querySelector('.pagination')?.textContent).toContain('Page 1 of 1');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archived' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Restore Income 01' }));
+    expect((await screen.findByRole('status')).textContent).toBe('Income restored.');
+    await screen.findByText('No archived income');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Active' }));
+    await screen.findByText('Income 09');
+    fireEvent.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByRole('button', { name: 'Archive Income 01' })).toBeTruthy();
+  });
+
+  it('keeps the record visible and shows an error when archiving fails', async () => {
+    incomes = [incomeFixture(0)];
+    render(<MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}><App /></MemoryRouter>);
+
+    const archive = await screen.findByRole('button', { name: 'Archive Income 01' });
+    fetchMock.mockResolvedValueOnce(response({ error: 'The income request could not be completed' }, 500));
+    fireEvent.click(archive);
+
+    expect((await screen.findByRole('alert')).textContent).toBe('The income request could not be completed');
+    expect(screen.getByText('Income 01')).toBeTruthy();
+    expect((archive as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it('filters, sorts, and paginates income records', async () => {
-    incomes = Array.from({ length: 9 }, (_, index) => {
-      const day = String(index + 1).padStart(2, '0');
-      return {
-        id: `income-${index + 1}`,
-        amount_cents: (index + 1) * 100,
-        source: `Income ${day}`,
-        category: index % 2 === 0 ? 'Salary' : 'Other',
-        description: null,
-        received_on: `2026-01-${day}`,
-        created_at: '2026-01-01T10:00:00Z',
-        updated_at: '2026-01-01T10:00:00Z',
-      };
-    });
+    incomes = Array.from({ length: 9 }, (_, index) => incomeFixture(index));
 
     render(
       <MemoryRouter future={{ v7_relativeSplatPath: true, v7_startTransition: true }}>

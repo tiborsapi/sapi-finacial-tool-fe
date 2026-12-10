@@ -19,6 +19,7 @@ export interface Income {
   received_on: string;
   created_at: string;
   updated_at: string;
+  archived: boolean;
 }
 
 export interface IncomeFilters {
@@ -30,6 +31,7 @@ export interface IncomeFilters {
   to: string;
   sort_by: IncomeSortField;
   sort_order: SortOrder;
+  archived: boolean;
 }
 
 export interface IncomeList {
@@ -97,6 +99,13 @@ export function updateIncome(id: string, input: IncomeInput) {
   return request<Income>(`/api/incomes/${id}`, {
     method: 'PUT',
     body: JSON.stringify(input),
+  });
+}
+
+export function setIncomeArchive(id: string, archived: boolean) {
+  return request<Income>(`/api/incomes/${id}/archive`, {
+    method: 'PATCH',
+    body: JSON.stringify({ archived }),
   });
 }
 

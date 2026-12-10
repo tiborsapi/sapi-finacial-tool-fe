@@ -5,6 +5,7 @@ import {
   deleteIncome,
   INCOME_CATEGORIES,
   listIncomes,
+  setIncomeArchive,
   updateIncome,
   type Income,
   type IncomeFilters,
@@ -21,6 +22,7 @@ const initialFilters: IncomeFilters = {
   to: '',
   sort_by: 'received_on',
   sort_order: 'desc',
+  archived: false,
 };
 
 const money = new Intl.NumberFormat('en-US', {
@@ -195,6 +197,7 @@ function DashboardPage() {
   const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const [archiveFeedback, setArchiveFeedback] = useState<{ message: string; failed: boolean } | null>(null);
 
   useEffect(() => {
     const timeout = window.setTimeout(() => {
@@ -207,18 +210,26 @@ function DashboardPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    let redirecting = false;
     setLoading(true);
     listIncomes(filters, controller.signal)
       .then((response) => {
+        if (controller.signal.aborted) return;
+        const lastPage = Math.max(response.pagination.total_pages, 1);
+        if (filters.page > lastPage) {
+          redirecting = true;
+          setFilters((current) => current === filters ? { ...current, page: lastPage } : current);
+          return;
+        }
         setResult(response);
         setError('');
       })
       .catch((requestError: unknown) => {
-        if (requestError instanceof Error && requestError.name === 'AbortError') return;
+        if (controller.signal.aborted) return;
         setError(requestError instanceof Error ? requestError.message : 'Could not load income records.');
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (!controller.signal.aborted && !redirecting) setLoading(false);
       });
     return () => controller.abort();
   }, [filters, refresh]);
@@ -261,11 +272,8 @@ function DashboardPage() {
     setError('');
     try {
       await deleteIncome(income.id);
-      if (result?.data.length === 1 && filters.page > 1) {
-        setFilters((current) => ({ ...current, page: current.page - 1 }));
-      } else {
-        setRefresh((current) => current + 1);
-      }
+      setLoading(true);
+      setRefresh((current) => current + 1);
     } catch (deleteError) {
       setError(deleteError instanceof Error ? deleteError.message : 'Could not delete this income.');
     } finally {
@@ -273,6 +281,33 @@ function DashboardPage() {
     }
   }
 
+  function changeView(archived: boolean) {
+    if (archived === filters.archived) return;
+    setArchiveFeedback(null);
+    setError('');
+    setResult(null);
+    setLoading(true);
+    changeFilter('archived', archived);
+  }
+
+  async function changeIncomeArchive(income: Income) {
+    const archived = !filters.archived;
+    setBusy(true);
+    setArchiveFeedback(null);
+    try {
+      await setIncomeArchive(income.id, archived);
+      setLoading(true);
+      setRefresh((current) => current + 1);
+      setArchiveFeedback({ message: archived ? 'Income archived.' : 'Income restored.', failed: false });
+    } catch (requestError) {
+      const message = archived ? 'Could not archive this income.' : 'Could not restore this income.';
+      setArchiveFeedback({ message: requestError instanceof Error ? requestError.message : message, failed: true });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const hasFilters = Boolean(filters.q || filters.category || filters.from || filters.to);
   const page = result?.pagination.page ?? filters.page;
   const totalPages = result?.pagination.total_pages ?? 0;
   const totalItems = result?.pagination.total_items ?? 0;
@@ -320,12 +355,14 @@ function DashboardPage() {
               <h1>Income <span className="title-dot">.</span></h1>
               <p className="page-subtitle">A clear view of everything you earn.</p>
             </div>
-            <button className="button button-primary add-button" onClick={() => setAdding(true)} type="button">
-              <span className="plus">+</span> Add income
-            </button>
+            {!filters.archived && (
+              <button className="button button-primary add-button" onClick={() => setAdding(true)} type="button">
+                <span className="plus">+</span> Add income
+              </button>
+            )}
           </section>
 
-          <section aria-label="Income summary" className="summary-grid">
+          <section aria-label="Income summary" className="summary-grid" hidden={filters.archived}>
             <article className="summary-card summary-main">
               <div className="summary-label">TOTAL INCOME <span className="summary-icon">↗</span></div>
               <div className="summary-value">{loading && !result ? '—' : formatMoney(result?.total_amount_cents ?? 0)}</div>
@@ -350,7 +387,13 @@ function DashboardPage() {
                 <h2>Income records</h2>
                 <p>Keep track of every dollar coming in.</p>
               </div>
-              <span className="record-count">{totalItems} {totalItems === 1 ? 'record' : 'records'}</span>
+              <div className="panel-tools">
+                <div aria-label="Income view" className="income-views" role="group">
+                  <button aria-pressed={!filters.archived} disabled={busy} onClick={() => changeView(false)} type="button">Active</button>
+                  <button aria-pressed={filters.archived} disabled={busy} onClick={() => changeView(true)} type="button">Archived</button>
+                </div>
+                <span className="record-count">{totalItems} {totalItems === 1 ? 'record' : 'records'}</span>
+              </div>
             </div>
 
             <div className="toolbar">
@@ -388,6 +431,11 @@ function DashboardPage() {
               </button>
             </div>
 
+            {archiveFeedback && (
+              <p className="archive-feedback" role={archiveFeedback.failed ? 'alert' : 'status'}>
+                {archiveFeedback.message}
+              </p>
+            )}
             <div aria-live="polite" className="table-wrap">
               <table>
                 <thead>
@@ -418,8 +466,15 @@ function DashboardPage() {
                       <td className="amount-cell">+{formatMoney(income.amount_cents)}</td>
                       <td>
                         <div className="row-actions">
-                          <button aria-label={`Edit ${income.source}`} className="row-action" disabled={busy} onClick={() => setEditing(income)} type="button">Edit</button>
-                          <button aria-label={`Delete ${income.source}`} className="row-action row-action-delete" disabled={busy} onClick={() => void removeIncome(income)} type="button">Delete</button>
+                          {filters.archived ? (
+                            <button aria-label={`Restore ${income.source}`} className="row-action" disabled={busy || loading} onClick={() => void changeIncomeArchive(income)} type="button">Restore</button>
+                          ) : (
+                            <>
+                              <button aria-label={`Edit ${income.source}`} className="row-action" disabled={busy} onClick={() => setEditing(income)} type="button">Edit</button>
+                              <button aria-label={`Archive ${income.source}`} className="row-action" disabled={busy || loading} onClick={() => void changeIncomeArchive(income)} type="button">Archive</button>
+                              <button aria-label={`Delete ${income.source}`} className="row-action row-action-delete" disabled={busy} onClick={() => void removeIncome(income)} type="button">Delete</button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -427,10 +482,16 @@ function DashboardPage() {
                   {!loading && result?.data.length === 0 && (
                     <tr><td className="empty-cell" colSpan={5}>
                       <span className="empty-icon">↗</span>
-                      <strong>{filters.q || filters.category || filters.from || filters.to ? 'No matching income' : 'Your income story starts here'}</strong>
-                      <span>{filters.q || filters.category || filters.from || filters.to ? 'Try adjusting your filters.' : 'Add your first income record to see it here.'}</span>
-                      {!filters.q && !filters.category && !filters.from && !filters.to && (
-                        <button className="button button-primary empty-add" onClick={() => setAdding(true)} type="button">Add your first income</button>
+                      {hasFilters ? (
+                        <><strong>No matching income</strong><span>Try adjusting your filters.</span></>
+                      ) : filters.archived ? (
+                        <strong>No archived income</strong>
+                      ) : (
+                        <>
+                          <strong>Your income story starts here</strong>
+                          <span>Add your first income record to see it here.</span>
+                          <button className="button button-primary empty-add" onClick={() => setAdding(true)} type="button">Add your first income</button>
+                        </>
                       )}
                     </td></tr>
                   )}
